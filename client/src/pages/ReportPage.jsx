@@ -74,8 +74,8 @@ export default function ReportPage() {
         setGeneralError(`Invalid format for ${file.name}. Only JPG, PNG, and WebP allowed.`);
         continue;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setGeneralError(`File ${file.name} exceeds 5MB limit.`);
+      if (file.size > 2 * 1024 * 1024) {
+        setGeneralError(`File ${file.name} exceeds 2 MiB limit.`);
         continue;
       }
 
@@ -413,7 +413,7 @@ export default function ReportPage() {
             <label className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${
               isDark ? 'text-slate-300' : 'text-slate-800'
             }`}>
-              Attach Photos (1–3 Photos, Max 5MB Each)
+              Attach Photos (1–3 Photos, Max 2 MiB Each)
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {photos.map((url, idx) => (

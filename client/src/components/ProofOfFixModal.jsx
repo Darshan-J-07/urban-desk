@@ -19,8 +19,8 @@ export function ProofOfFixModal({ isOpen, onClose, onSubmit, issueTitle }) {
       setErrorMsg('Only JPG, PNG, and WebP images are permitted.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Photo must be less than 5MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('Photo must be less than 2 MiB.');
       return;
     }
 
@@ -117,7 +117,7 @@ export function ProofOfFixModal({ isOpen, onClose, onSubmit, issueTitle }) {
                 <span className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
                   Click to upload proof-of-fix photo
                 </span>
-                <span className="text-xs text-slate-400 mt-0.5">JPG, PNG, WebP up to 5MB</span>
+                <span className="text-xs text-slate-400 mt-0.5">JPG, PNG, WebP up to 2 MiB</span>
                 <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
               </label>
             )}

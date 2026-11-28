@@ -1,10 +1,31 @@
 import { timingSafeEqual } from 'node:crypto';
 import { findSessionUser } from '../middleware/authMiddleware.js';
+import mongoose from 'mongoose';
 import { Issue } from '../models/Issue.js';
-import { Department } from '../models/Department.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
+async function deliverEscalationNotifications() {
+  const queuedIssues = await Issue.find({ 'pendingEscalations.0': { $exists: true } })
+    .select('public_id +pendingEscalations').limit(200);
 
+  for (const issue of queuedIssues) {
+    for (const delivery of issue.pendingEscalations) {
+      const deliveryKey = String(delivery._id);
+      try {
+        await Notification.updateOne({ deliveryKey }, { $setOnInsert: {
+          deliveryKey,
+          user: delivery.user,
+          issue: issue._id,
+          issuePublicId: issue.public_id,
+          message: delivery.message,
+        } }, { upsert: true });
+      } catch (error) {
+        if (error.code !== 11000 || !await Notification.exists({ deliveryKey })) throw error;
+      }
+      await Issue.updateOne({ _id: issue._id }, { $pull: { pendingEscalations: { _id: delivery._id } } });
+    }
+  }
+}
 
 export async function escalateOverdueIssues(req, res) {
   try {
@@ -53,28 +74,36 @@ export async function escalateOverdueIssues(req, res) {
       }
 
       if (newLevel !== null) {
-        issue.escalation_level = newLevel;
-        issue.events.push({
+        const event = {
+          _id: new mongoose.Types.ObjectId(),
           actor: null,
           actorName: 'System Auto-Escalation Engine',
           actorRole: 'system',
           eventType: 'escalation',
           fromStatus: issue.status,
           toStatus: issue.status,
-          note: `Statutory SLA breached. Escalated to Level ${newLevel} (${targetRole} notified).`,
+          note: 'SLA breached. Escalated to Level ' + newLevel + ' (' + targetRole + ').',
           createdAt: now,
-        });
-
-        await issue.save();
-
+        };
+        const changes = { events: event };
         if (targetUser) {
-          await Notification.create({
+          changes.pendingEscalations = {
+            _id: event._id,
             user: targetUser,
-            issue: issue._id,
-            issuePublicId: issue.public_id,
-            message: `CRITICAL ALERT: Issue ${issue.public_id} (${issue.title}) is overdue and escalated to Level ${newLevel}.`,
-          });
+            message: 'Issue ' + issue.public_id + ' is overdue and escalated to Level ' + newLevel + '.',
+          };
         }
+        const claimed = await Issue.updateOne({
+          _id: issue._id,
+          escalation_level: issue.escalation_level,
+          status: issue.status,
+          sla_deadline: issue.sla_deadline,
+        }, {
+          $set: { escalation_level: newLevel },
+          $push: changes,
+          $inc: { __v: 1 },
+        });
+        if (!claimed.modifiedCount) continue;
 
         escalated.push({
           id: issue._id,
@@ -84,6 +113,8 @@ export async function escalateOverdueIssues(req, res) {
       }
     }
 
+    await deliverEscalationNotifications();
+
     res.json({
       success: true,
       timestamp: now.toISOString(),
@@ -92,6 +123,6 @@ export async function escalateOverdueIssues(req, res) {
       details: escalated,
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Escalation could not be completed. Retry the scheduled request.' });
   }
 }

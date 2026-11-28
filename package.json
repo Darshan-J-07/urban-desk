@@ -1,7 +1,7 @@
 {
-  "name": "civicfix-mern",
+  "name": "urban-desk",
   "version": "1.0.0",
-  "description": "CivicFix — MERN Stack Civic Issue Reporting & Resolution Tracking Platform",
+  "description": "UrbanDesk municipal issue management and SLA platform",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",

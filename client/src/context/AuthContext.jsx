@@ -3,7 +3,8 @@ import api from '../services/api';
 
 const AuthContext = createContext();
 
-export const DEMO_PERSONAS = [
+const localDemo = import.meta.env.DEV && import.meta.env.VITE_LOCAL_DEMO === 'true';
+const DEMO_PERSONAS = [
   { name: 'Aarav Sharma (Admin)', email: 'admin@civicfix.org', role: 'admin', desc: 'Chief Municipal Commissioner' },
   { name: 'Priya Nair (Roads Officer)', email: 'roads.officer@civicfix.org', role: 'officer', desc: 'Roads & Infrastructure' },
   { name: 'Rajesh Kumar (Sanitation Officer)', email: 'sanitation.officer@civicfix.org', role: 'officer', desc: 'Solid Waste & Sanitation' },
@@ -20,44 +21,25 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const initializeAuth = async () => {
-      const savedUserStr = localStorage.getItem('civicfix_user');
       const token = localStorage.getItem('civicfix_token');
-
-      let currentUser = null;
-      if (savedUserStr) {
-        try {
-          currentUser = JSON.parse(savedUserStr);
-          setUser(currentUser);
-        } catch {
-          localStorage.removeItem('civicfix_user');
-        }
+      try {
+        if (token) setUser((await api.get('/auth/me')).data);
+      } catch (error) {
+        if (error.response?.status === 401) localStorage.removeItem('civicfix_token');
+      } finally {
+        setLoading(false);
       }
-
-      if (!token || token.startsWith('demo_') || !currentUser?._id) {
-        try {
-          const targetEmail = currentUser?.email || 'citizen1@civicfix.org';
-          const res = await api.post('/auth/demo-login', { email: targetEmail });
-          if (res.data?.token) {
-            setUser(res.data);
-            localStorage.setItem('civicfix_user', JSON.stringify(res.data));
-            localStorage.setItem('civicfix_token', res.data.token);
-          }
-        } catch (err) {
-          console.warn('[Auth] Auto-login fallback notice:', err.message);
-        }
-      }
-
-      setLoading(false);
     };
 
     initializeAuth();
   }, []);
 
   const fetchNotifications = async () => {
-    if (!user) return;
+    const token = localStorage.getItem('civicfix_token');
+    if (!user || !token) return;
     try {
-      const userId = user._id || user.id || '';
-      const res = await api.get(`/notifications?userId=${userId}`);
+      const res = await api.get('/notifications');
+      if (localStorage.getItem('civicfix_token') !== token) return;
       setNotifications(res.data || []);
       const unread = (res.data || []).filter((n) => !n.read).length;
       setUnreadCount(unread);
@@ -72,25 +54,15 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const login = async (email, password = 'Password123!') => {
+  const login = async (email, password) => {
     try {
       const res = await api.post('/auth/login', { email, password });
       const userData = res.data;
       setUser(userData);
       localStorage.setItem('civicfix_token', userData.token);
-      localStorage.setItem('civicfix_user', JSON.stringify(userData));
+
       return { success: true };
     } catch (err) {
-      try {
-        const demoRes = await api.post('/auth/demo-login', { email });
-        if (demoRes.data?.token) {
-          setUser(demoRes.data);
-          localStorage.setItem('civicfix_token', demoRes.data.token);
-          localStorage.setItem('civicfix_user', JSON.stringify(demoRes.data));
-          return { success: true };
-        }
-      } catch {}
-
       return {
         success: false,
         error: err.response?.data?.error || 'Invalid email or password',
@@ -104,7 +76,7 @@ export function AuthProvider({ children }) {
       const userData = res.data;
       setUser(userData);
       localStorage.setItem('civicfix_token', userData.token);
-      localStorage.setItem('civicfix_user', JSON.stringify(userData));
+
       return { success: true };
     } catch (err) {
       return {
@@ -116,16 +88,20 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('civicfix_user');
+    setNotifications([]);
+    setUnreadCount(0);
     localStorage.removeItem('civicfix_token');
   };
 
   const switchDemoUser = async (email) => {
+    if (!localDemo) return null;
+    setNotifications([]);
+    setUnreadCount(0);
     try {
       const res = await api.post('/auth/demo-login', { email });
       if (res.data?.token) {
         setUser(res.data);
-        localStorage.setItem('civicfix_user', JSON.stringify(res.data));
+
         localStorage.setItem('civicfix_token', res.data.token);
         return res.data;
       }
@@ -143,7 +119,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         switchDemoUser,
-        demoPersonas: DEMO_PERSONAS,
+        demoPersonas: localDemo ? DEMO_PERSONAS : [],
         notifications,
         unreadCount,
         refreshNotifications: fetchNotifications,

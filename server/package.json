@@ -1,7 +1,7 @@
 {
-  "name": "civicfix-server",
+  "name": "urbandesk-api",
   "version": "1.0.0",
-  "description": "Backend API for CivicFix MERN Application",
+  "description": "UrbanDesk municipal issue management and SLA platform",
   "type": "module",
   "main": "server.js",
   "scripts": {

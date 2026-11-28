@@ -35,5 +35,3 @@ Trace a report from `client/src/pages/ReportPage.jsx` through `server/routes/iss
 - [ ] Explain roles, department boundaries and the seven-day dispute rule.
 - [ ] Walk through an invalid session and demonstrate the test isolation.
 - [ ] Explain why an escalation write and its notification can diverge.
-
-Guide prepared with Codex assistance. Be explicit about which contributions you originally implemented and which you reviewed or developed with assistance.

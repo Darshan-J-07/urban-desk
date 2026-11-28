@@ -70,4 +70,4 @@ Read the [engineering guide](docs/ENGINEERING_GUIDE.md) for architecture, interv
 
 ## Attribution
 
-Originally developed by Darshan as CivicFix. Portfolio hardening, regression tests and documentation updates were prepared with Codex assistance.
+Originally developed by Darshan as CivicFix.

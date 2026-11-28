@@ -1,34 +1,20 @@
-import jwt from 'jsonwebtoken';
+import { timingSafeEqual } from 'node:crypto';
+import { findSessionUser } from '../middleware/authMiddleware.js';
 import { Issue } from '../models/Issue.js';
 import { Department } from '../models/Department.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'civicfix_jwt_super_secret_key_evaluation_2026';
 
 export async function escalateOverdueIssues(req, res) {
   try {
-    const configuredSecret = process.env.CRON_SECRET || 'civicfix-cron-secret-demo-key';
-    const authHeader = req.headers.authorization;
-    const bearer = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    const xCronSecret = req.headers['x-cron-secret'];
-    const provided = bearer || xCronSecret;
-
-    let isAdmin = req.user && req.user.role === 'admin';
-    
-    // If bearer token provided, check if it is a valid admin JWT
-    if (!isAdmin && bearer) {
-      try {
-        const decoded = jwt.verify(bearer, getJwtSecret());
-        if (decoded && decoded.role === 'admin') {
-          isAdmin = true;
-        }
-      } catch (e) {
-        // Not a JWT, check against secret
-      }
-    }
-
-    const isSecretValid = provided === configuredSecret;
+    const configuredSecret = process.env.CRON_SECRET;
+    const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
+    const provided = req.headers['x-cron-secret'] || bearer;
+    const isSecretValid = Boolean(configuredSecret && typeof provided === 'string'
+      && Buffer.byteLength(provided) === Buffer.byteLength(configuredSecret)
+      && timingSafeEqual(Buffer.from(provided), Buffer.from(configuredSecret)));
+    const isAdmin = !isSecretValid && bearer && (await findSessionUser(bearer))?.role === 'admin';
 
     if (!isSecretValid && !isAdmin) {
       return res.status(401).json({

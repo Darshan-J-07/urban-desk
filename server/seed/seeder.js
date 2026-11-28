@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { User } from '../models/User.js';
 import { Department } from '../models/Department.js';
 import { Category } from '../models/Category.js';
@@ -26,7 +27,7 @@ export async function seedDatabaseIfEmpty() {
     const admin = await User.create({
       name: 'Aarav Sharma (Chief Commissioner)',
       email: 'admin@civicfix.org',
-      password: 'Password123!',
+      password: randomBytes(24).toString('hex'),
       role: 'admin',
       phone: '+91 98765 00001',
     });
@@ -34,7 +35,7 @@ export async function seedDatabaseIfEmpty() {
     const officerRoads = await User.create({
       name: 'Priya Nair (Roads Officer)',
       email: 'roads.officer@civicfix.org',
-      password: 'Password123!',
+      password: randomBytes(24).toString('hex'),
       role: 'officer',
       department: depts[0]._id,
       phone: '+91 98765 00002',
@@ -43,7 +44,7 @@ export async function seedDatabaseIfEmpty() {
     const officerSanitation = await User.create({
       name: 'Rajesh Kumar (Sanitation Officer)',
       email: 'sanitation.officer@civicfix.org',
-      password: 'Password123!',
+      password: randomBytes(24).toString('hex'),
       role: 'officer',
       department: depts[1]._id,
       phone: '+91 98765 00003',
@@ -52,7 +53,7 @@ export async function seedDatabaseIfEmpty() {
     const officerElectricity = await User.create({
       name: 'Kavita Reddy (Power Officer)',
       email: 'electricity.officer@civicfix.org',
-      password: 'Password123!',
+      password: randomBytes(24).toString('hex'),
       role: 'officer',
       department: depts[2]._id,
       phone: '+91 98765 00004',
@@ -67,11 +68,11 @@ export async function seedDatabaseIfEmpty() {
     await depts[2].save();
 
     const citizens = await User.create([
-      { name: 'Vikram Mehta', email: 'citizen1@civicfix.org', password: 'Password123!', role: 'citizen', phone: '+91 98765 10001' },
-      { name: 'Ananya Iyer', email: 'citizen2@civicfix.org', password: 'Password123!', role: 'citizen', phone: '+91 98765 10002' },
-      { name: 'Rohan Gupta', email: 'citizen3@civicfix.org', password: 'Password123!', role: 'citizen', phone: '+91 98765 10003' },
-      { name: 'Sneha Patel', email: 'citizen4@civicfix.org', password: 'Password123!', role: 'citizen', phone: '+91 98765 10004' },
-      { name: 'Mohammed Farhan', email: 'citizen5@civicfix.org', password: 'Password123!', role: 'citizen', phone: '+91 98765 10005' },
+      { name: 'Vikram Mehta', email: 'citizen1@civicfix.org', password: randomBytes(24).toString('hex'), role: 'citizen', phone: '+91 98765 10001' },
+      { name: 'Ananya Iyer', email: 'citizen2@civicfix.org', password: randomBytes(24).toString('hex'), role: 'citizen', phone: '+91 98765 10002' },
+      { name: 'Rohan Gupta', email: 'citizen3@civicfix.org', password: randomBytes(24).toString('hex'), role: 'citizen', phone: '+91 98765 10003' },
+      { name: 'Sneha Patel', email: 'citizen4@civicfix.org', password: randomBytes(24).toString('hex'), role: 'citizen', phone: '+91 98765 10004' },
+      { name: 'Mohammed Farhan', email: 'citizen5@civicfix.org', password: randomBytes(24).toString('hex'), role: 'citizen', phone: '+91 98765 10005' },
     ]);
 
     // 3. Categories & SLA Rules
@@ -228,6 +229,6 @@ export async function seedDatabaseIfEmpty() {
 
     console.log('[Seeder] Database seeding completed successfully.');
   } catch (error) {
-    console.error('[Seeder Error]:', error);
+    throw error;
   }
 }

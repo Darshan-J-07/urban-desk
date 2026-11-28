@@ -127,7 +127,7 @@ export async function updateSLARule(req, res) {
 
 export async function getNotifications(req, res) {
   try {
-    const userId = req.query.userId || req.user?._id || req.user?.id;
+    const userId = req.user._id;
     if (!userId) return res.json([]);
     const notifications = await Notification.find({ user: userId }).sort({ createdAt: -1 });
     res.json(notifications);
@@ -138,13 +138,18 @@ export async function getNotifications(req, res) {
 
 export async function markNotificationRead(req, res) {
   try {
-    const { id, markAll, userId } = req.body;
-    if (markAll && userId) {
+    const { id, markAll } = req.body;
+    const userId = req.user._id;
+    if (markAll === true) {
       await Notification.updateMany({ user: userId }, { read: true });
       return res.json({ success: true });
     }
     if (id) {
-      await Notification.findByIdAndUpdate(id, { read: true });
+      if (typeof id !== 'string' || !/^[0-9a-f]{24}$/i.test(id)) {
+        return res.status(400).json({ error: 'Invalid notification ID' });
+      }
+      const updated = await Notification.findOneAndUpdate({ _id: id, user: userId }, { read: true });
+      if (!updated) return res.sendStatus(404);
       return res.json({ success: true });
     }
     res.status(400).json({ error: 'Invalid payload' });

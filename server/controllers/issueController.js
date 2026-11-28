@@ -44,7 +44,7 @@ export async function getIssues(req, res) {
     const { status, category, department, overdueOnly, reporter, search, sortBy = 'priority', sortOrder = 'desc' } = req.query;
 
     const filter = {};
-    if (status && status !== 'all') filter.status = status;
+    if (typeof status === 'string' && status !== 'all') filter.status = status;
     if (category && category !== 'all' && mongoose.Types.ObjectId.isValid(category)) filter.category = category;
     if (department && department !== 'all' && mongoose.Types.ObjectId.isValid(department)) filter.department = department;
     if (reporter && mongoose.Types.ObjectId.isValid(reporter)) filter.reporter = reporter;
@@ -54,8 +54,8 @@ export async function getIssues(req, res) {
       filter.sla_deadline = { $lt: new Date() };
     }
 
-    if (search && search.trim()) {
-      const q = escapeRegex(search.trim());
+    if (typeof search === 'string' && search.trim()) {
+      const q = escapeRegex(search.trim().slice(0, 120));
       filter.$or = [
         { title: { $regex: q, $options: 'i' } },
         { public_id: { $regex: q, $options: 'i' } },
@@ -66,7 +66,7 @@ export async function getIssues(req, res) {
     let query = Issue.find(filter)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     if (sortBy === 'priority') query = query.sort({ priority_score: sortOrder === 'desc' ? -1 : 1 });
     else if (sortBy === 'sla_deadline') query = query.sort({ sla_deadline: sortOrder === 'desc' ? -1 : 1 });
@@ -98,12 +98,12 @@ export async function getIssueById(req, res) {
       issue = await Issue.findOne({ public_id: id })
         .populate('category')
         .populate('department')
-        .populate('reporter', 'name email role');
+        .populate('reporter', 'name role');
     } else if (mongoose.Types.ObjectId.isValid(id)) {
       issue = await Issue.findById(id)
         .populate('category')
         .populate('department')
-        .populate('reporter', 'name email role');
+        .populate('reporter', 'name role');
     } else {
       return res.status(404).json({ error: 'Issue not found' });
     }
@@ -293,7 +293,7 @@ export async function createIssue(req, res) {
     const populated = await Issue.findById(newIssue._id)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     recordSubmission(userId);
 
@@ -317,6 +317,15 @@ export async function updateStatus(req, res) {
     }
 
     if (!issue) return res.status(404).json({ error: 'Issue not found.' });
+
+    const officerDepartment = actor.department?._id || actor.department;
+    if (actor.role === 'officer' && (!officerDepartment || String(issue.department) !== String(officerDepartment))) {
+      return res.status(403).json({ error: 'Officers can update issues in their own department only.' });
+    }
+    if (typeof status !== 'string' || (note != null && typeof note !== 'string')
+      || (proofPhotoUrl != null && typeof proofPhotoUrl !== 'string')) {
+      return res.status(400).json({ error: 'Invalid status update.' });
+    }
 
     const isReporter = String(issue.reporter) === String(actor._id || actor.id);
 
@@ -377,7 +386,7 @@ export async function updateStatus(req, res) {
     const updated = await Issue.findById(issue._id)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     res.json(updated);
   } catch (error) {

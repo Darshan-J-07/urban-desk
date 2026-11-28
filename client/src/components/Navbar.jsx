@@ -30,22 +30,22 @@ export function Navbar() {
         : 'bg-white/95 border-slate-200 text-slate-900 shadow-xs'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-6">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle dark/light mode"
-            className={`flex items-center gap-2 p-1.5 px-3 rounded-full border transition-all text-xs shadow-xs cursor-pointer ${
+            className={`flex items-center gap-2 p-1.5 px-2 sm:px-3 rounded-full border transition-all text-xs shadow-xs cursor-pointer ${
               isDark
                 ? 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white hover:border-slate-500'
                 : 'bg-slate-100 border-slate-300 text-slate-800 hover:text-slate-950 hover:border-slate-400'
             }`}
           >
             <Sun className={`w-3.5 h-3.5 ${!isDark ? 'text-amber-500 font-extrabold' : 'text-slate-500'}`} />
-            <span className="text-[11px] font-bold tracking-wide">
+            <span className="hidden text-[11px] font-bold tracking-wide sm:inline">
               {isDark ? 'Dark Mode' : 'Light Mode'}
             </span>
-            <Moon className={`w-3.5 h-3.5 ${isDark ? 'text-blue-400 font-extrabold' : 'text-slate-400'}`} />
+            <Moon className={`hidden w-3.5 h-3.5 sm:block ${isDark ? 'text-blue-400 font-extrabold' : 'text-slate-400'}`} />
           </button>
 
           <Link to="/" className="flex items-center gap-2.5 group">
@@ -56,7 +56,7 @@ export function Navbar() {
               <span className={`font-extrabold text-lg tracking-tight leading-none transition-colors ${
                 isDark ? 'text-white group-hover:text-blue-400' : 'text-slate-950 group-hover:text-blue-600'
               }`}>
-                CivicFix
+                UrbanDesk
               </span>
               <span className={`text-[10px] font-bold uppercase tracking-wider mt-0.5 ${
                 isDark ? 'text-blue-400' : 'text-blue-600'
@@ -150,7 +150,7 @@ export function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        {user ? <div className="flex shrink-0 items-center gap-1 sm:gap-3">
           <div className="relative">
             <button
               type="button"
@@ -225,10 +225,10 @@ export function Navbar() {
                     : 'bg-emerald-500'
                 }`}
               />
-              <span className={`font-bold max-w-[130px] truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <span className={`font-bold max-w-[70px] truncate sm:max-w-[130px] ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {user?.name || 'Visitor'}
               </span>
-              <span className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded border ${
+              <span className={`hidden text-[9px] uppercase font-bold px-1.5 py-0.5 rounded border sm:inline ${
                 isDark
                   ? 'text-blue-300 bg-blue-950/70 border-blue-800/60'
                   : 'text-blue-700 bg-blue-100 border-blue-200'
@@ -244,9 +244,10 @@ export function Navbar() {
                   ? 'bg-[#131B2B] border-slate-700/80 text-slate-200'
                   : 'bg-white border-slate-200 text-slate-800 shadow-xl'
               }`}>
+                {demoPersonas.length > 0 && <>
                 <div className={`px-3 py-2 border-b ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    1-Click Evaluation Persona
+                    Local demo accounts
                   </span>
                 </div>
                 <div className="max-h-64 overflow-y-auto py-1">
@@ -280,6 +281,7 @@ export function Navbar() {
                     </button>
                   ))}
                 </div>
+                </>}
                 <div className={`pt-2 border-t px-3 ${isDark ? 'border-slate-800' : 'border-slate-100'}`}>
                   <button
                     type="button"
@@ -295,7 +297,7 @@ export function Navbar() {
               </div>
             )}
           </div>
-        </div>
+        </div> : <Link to="/login" className="ml-2 shrink-0 rounded-lg border border-blue-500/40 px-3 py-1.5 text-sm font-semibold">Sign in</Link>}
       </div>
     </header>
   );

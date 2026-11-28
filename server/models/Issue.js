@@ -44,10 +44,14 @@ const issueSchema = new mongoose.Schema(
     upvote_count: { type: Number, default: 0 },
     photos: [issuePhotoSchema],
     events: [issueEventSchema],
+    pendingEscalations: {
+      type: [{ user: mongoose.Schema.Types.ObjectId, message: String }],
+      select: false,
+    },
     resolved_at: { type: Date, default: null },
     closed_at: { type: Date, default: null },
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 // Compound index for status and category lookups

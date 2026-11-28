@@ -6,11 +6,11 @@ import { Shield, Lock, Mail, AlertCircle, ArrowRight, UserCheck } from 'lucide-r
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login, demoPersonas } = useAuth();
+  const { login, demoPersonas, switchDemoUser } = useAuth();
   const { isDark } = useTheme();
 
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('Password123!');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -37,11 +37,10 @@ export default function LoginPage() {
     setEmail(personaEmail);
     setLoading(true);
     setError(null);
-    const res = await login(personaEmail, 'Password123!');
+    const persona = await switchDemoUser(personaEmail);
     setLoading(false);
-    if (res.success) {
-      navigate('/issues');
-    }
+    if (persona) navigate('/issues');
+    else setError('Local demo sign-in is unavailable.');
   };
 
   return (
@@ -54,24 +53,24 @@ export default function LoginPage() {
             <Shield className="w-6 h-6" />
           </div>
           <h2 className={`text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            Sign in to CivicFix
+            Sign in to UrbanDesk
           </h2>
           <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Citizen, Officer, and Administration Portal
           </p>
         </div>
 
-        <div className={`rounded-2xl p-4 space-y-3 border transition-colors ${
+        {demoPersonas.length > 0 && <div className={`rounded-2xl p-4 space-y-3 border transition-colors ${
           isDark
             ? 'bg-blue-950/30 border-blue-800/40'
             : 'bg-blue-50/80 border-blue-200'
         }`}>
           <p className={`text-xs font-bold flex items-center gap-1.5 ${isDark ? 'text-blue-300' : 'text-blue-900'}`}>
             <UserCheck className="w-4 h-4 text-blue-500" />
-            1-Click Evaluation Login (Pre-configured)
+            Local demo sign-in
           </p>
           <div className="grid grid-cols-2 gap-2">
-            {demoPersonas.slice(0, 4).map((p) => (
+            {demoPersonas.map((p) => (
               <button
                 key={p.email}
                 type="button"
@@ -91,7 +90,7 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         <div className={`p-6 sm:p-8 rounded-2xl border shadow-sm space-y-5 transition-colors ${
           isDark
@@ -111,16 +110,18 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+              <label htmlFor="login-email" className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
+                  id="login-email"
+                  autoComplete="username"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@civicfix.org"
+                  placeholder="name@example.com"
                   className={`w-full pl-10 pr-3 py-2 rounded-xl text-sm transition border focus:outline-hidden focus:ring-2 focus:ring-blue-500 ${
                     isDark
                       ? 'bg-slate-900/90 border-slate-700 text-white placeholder-slate-500'
@@ -138,6 +139,8 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
+                  id="login-password"
+                  autoComplete="current-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -150,7 +153,6 @@ export default function LoginPage() {
                   required
                 />
               </div>
-              <p className={`text-[10px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Default for demo users: Password123!</p>
             </div>
 
             <button

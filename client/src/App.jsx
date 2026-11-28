@@ -50,12 +50,12 @@ export default function App() {
             <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shadow-md shadow-blue-500/20">
               <Shield className="w-3.5 h-3.5 fill-white/20" />
             </div>
-            <span className={`font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>CivicFix</span>
+            <span className={`font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>UrbanDesk</span>
             <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>|</span>
-            <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Municipal Issue Resolution & Resolution Tracking System</span>
+            <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Municipal Issue Management and SLA Platform</span>
           </div>
 
-          <div className={`flex items-center gap-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className={`flex flex-wrap items-center justify-center gap-x-6 gap-y-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             <Link to="/issues" className="hover:text-blue-600 dark:hover:text-blue-400 transition">
               Map View
             </Link>

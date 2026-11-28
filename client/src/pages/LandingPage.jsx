@@ -161,7 +161,7 @@ export default function LandingPage() {
               <h1 className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15] ${
                 isDark ? 'text-white' : 'text-slate-950'
               }`}>
-                CivicFix — Clean Civic Resolution{' '}
+                UrbanDesk — Clean Civic Resolution{' '}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-500 dark:from-blue-400 dark:to-indigo-400">
                   Platform
                 </span>
@@ -190,7 +190,7 @@ export default function LandingPage() {
                   <div className={`flex-1 max-w-xs mx-auto rounded-md text-[10px] font-mono px-3 py-0.5 text-center truncate ${
                     isDark ? 'bg-slate-900 text-slate-400' : 'bg-slate-100 text-slate-600'
                   }`}>
-                    civicfix.city/map — Live Bengaluru GIS Ward Registry
+                    UrbanDesk issue map — Bengaluru
                   </div>
                 </div>
 

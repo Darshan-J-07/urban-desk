@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { normalizeReportImage } from '../utils/reportImage.js';
+
 import { Issue } from '../models/Issue.js';
 import { Category } from '../models/Category.js';
 import { Department } from '../models/Department.js';
@@ -8,6 +10,9 @@ import { calculateHaversineDistance } from '../utils/haversine.js';
 import { validateStatusTransition } from '../utils/stateMachine.js';
 import { calculatePriorityScore } from '../utils/priority.js';
 import { calculateSLADeadline } from '../utils/sla.js';
+
+const coordinate = (value) => typeof value === 'number'
+  || (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())) ? Number(value) : NaN;
 
 // Escape regex special characters to prevent ReDoS and regex syntax errors
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -44,7 +49,7 @@ export async function getIssues(req, res) {
     const { status, category, department, overdueOnly, reporter, search, sortBy = 'priority', sortOrder = 'desc' } = req.query;
 
     const filter = {};
-    if (status && status !== 'all') filter.status = status;
+    if (typeof status === 'string' && status !== 'all') filter.status = status;
     if (category && category !== 'all' && mongoose.Types.ObjectId.isValid(category)) filter.category = category;
     if (department && department !== 'all' && mongoose.Types.ObjectId.isValid(department)) filter.department = department;
     if (reporter && mongoose.Types.ObjectId.isValid(reporter)) filter.reporter = reporter;
@@ -54,8 +59,8 @@ export async function getIssues(req, res) {
       filter.sla_deadline = { $lt: new Date() };
     }
 
-    if (search && search.trim()) {
-      const q = escapeRegex(search.trim());
+    if (typeof search === 'string' && search.trim()) {
+      const q = escapeRegex(search.trim().slice(0, 120));
       filter.$or = [
         { title: { $regex: q, $options: 'i' } },
         { public_id: { $regex: q, $options: 'i' } },
@@ -66,7 +71,7 @@ export async function getIssues(req, res) {
     let query = Issue.find(filter)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     if (sortBy === 'priority') query = query.sort({ priority_score: sortOrder === 'desc' ? -1 : 1 });
     else if (sortBy === 'sla_deadline') query = query.sort({ sla_deadline: sortOrder === 'desc' ? -1 : 1 });
@@ -85,7 +90,8 @@ export async function getIssues(req, res) {
 
     res.json(formatted);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }
 
@@ -98,12 +104,12 @@ export async function getIssueById(req, res) {
       issue = await Issue.findOne({ public_id: id })
         .populate('category')
         .populate('department')
-        .populate('reporter', 'name email role');
+        .populate('reporter', 'name role');
     } else if (mongoose.Types.ObjectId.isValid(id)) {
       issue = await Issue.findById(id)
         .populate('category')
         .populate('department')
-        .populate('reporter', 'name email role');
+        .populate('reporter', 'name role');
     } else {
       return res.status(404).json({ error: 'Issue not found' });
     }
@@ -118,14 +124,15 @@ export async function getIssueById(req, res) {
 
     res.json(obj);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }
 
 // 50m Duplicate Detection
 export async function checkDuplicates(req, res) {
   try {
-    const { category_id, lat, lng, latitude, longitude, radius, radius_meters } = req.body;
+    const { category_id, lat, lng, latitude, longitude, radius, radius_meters } = req.body ?? {};
     const finalLat = lat !== undefined ? lat : latitude;
     const finalLng = lng !== undefined ? lng : longitude;
     const finalRadius = radius_meters !== undefined ? radius_meters : (radius !== undefined ? radius : 50);
@@ -134,9 +141,9 @@ export async function checkDuplicates(req, res) {
       return res.status(400).json({ error: 'Coordinates (lat, lng) are required.' });
     }
 
-    const parsedLat = parseFloat(finalLat);
-    const parsedLng = parseFloat(finalLng);
-    if (isNaN(parsedLat) || isNaN(parsedLng)) {
+    const parsedLat = coordinate(finalLat);
+    const parsedLng = coordinate(finalLng);
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || Math.abs(parsedLat) > 90 || Math.abs(parsedLng) > 180 || !Number.isFinite(Number(finalRadius)) || Number(finalRadius) <= 0 || Number(finalRadius) > 1000) {
       return res.status(400).json({ error: 'Coordinates must be valid numbers.' });
     }
 
@@ -182,7 +189,8 @@ export async function checkDuplicates(req, res) {
       duplicates: duplicates,
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }
 
@@ -198,23 +206,26 @@ export async function createIssue(req, res) {
       });
     }
 
-    const { title, description, category_id, category: categoryFromBody, lat, lng, latitude, longitude, address_text, photos } = req.body;
+    const { title, description, category_id, category: categoryFromBody, lat, lng, latitude, longitude, address_text, photos } = req.body ?? {};
     const finalCatId = category_id !== undefined ? category_id : categoryFromBody;
     const finalLat = lat !== undefined ? lat : latitude;
     const finalLng = lng !== undefined ? lng : longitude;
 
-    if (!title || !description || !finalCatId || finalLat === undefined || finalLng === undefined) {
+    if (typeof title !== 'string' || title.trim().length < 5 || title.length > 200
+      || typeof description !== 'string' || description.trim().length < 10 || description.length > 4000
+      || typeof finalCatId !== 'string' || finalLat === undefined || finalLng === undefined
+      || (address_text != null && (typeof address_text !== 'string' || address_text.length > 500))) {
       return res.status(400).json({ error: 'Please provide all required fields.' });
     }
 
-    const parsedLat = parseFloat(finalLat);
-    const parsedLng = parseFloat(finalLng);
-    if (isNaN(parsedLat) || isNaN(parsedLng) || parsedLat < -90 || parsedLat > 90 || parsedLng < -180 || parsedLng > 180) {
+    const parsedLat = coordinate(finalLat);
+    const parsedLng = coordinate(finalLng);
+    if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng) || parsedLat < -90 || parsedLat > 90 || parsedLng < -180 || parsedLng > 180) {
       return res.status(400).json({ error: 'Valid geographic latitude (-90 to 90) and longitude (-180 to 180) are required.' });
     }
 
-    if (!photos || !Array.isArray(photos) || photos.length === 0) {
-      return res.status(400).json({ error: 'At least 1 photo is required.' });
+    if (!Array.isArray(photos) || photos.length < 1 || photos.length > 3) {
+      return res.status(400).json({ error: 'Attach one to three photos.' });
     }
 
     if (!mongoose.Types.ObjectId.isValid(finalCatId)) {
@@ -234,9 +245,14 @@ export async function createIssue(req, res) {
     const now = new Date();
     const slaDeadline = calculateSLADeadline(now, slaHours);
 
-    // Generate public ID (CF-YYYY-XXXXX)
-    const count = await Issue.countDocuments();
-    const publicId = `CF-${now.getFullYear()}-${String(count + 1).padStart(5, '0')}`;
+    const imageUrls = [];
+    for (const photo of photos) {
+      const image = await normalizeReportImage(photo);
+      if (!image) return res.status(400).json({ error: 'Each photo must be a valid JPEG, PNG or WebP up to 2 MiB.' });
+      imageUrls.push(image);
+    }
+    const issueId = new mongoose.Types.ObjectId();
+    const publicId = 'CF-' + now.getFullYear() + '-' + issueId.toHexString();
 
     const priorityScore = calculatePriorityScore({
       upvoteCount: 0,
@@ -245,7 +261,7 @@ export async function createIssue(req, res) {
       currentTime: now,
     });
 
-    const photoDocs = photos.map((url) => ({
+    const photoDocs = imageUrls.map((url) => ({
       url,
       kind: 'report',
       createdAt: now,
@@ -263,6 +279,7 @@ export async function createIssue(req, res) {
     };
 
     const newIssue = await Issue.create({
+      _id: issueId,
       public_id: publicId,
       reporter: userId,
       category: category._id,
@@ -293,20 +310,21 @@ export async function createIssue(req, res) {
     const populated = await Issue.findById(newIssue._id)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     recordSubmission(userId);
 
     res.status(201).json(populated);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }
 
 export async function updateStatus(req, res) {
   try {
     const { id } = req.params;
-    const { status, note, proofPhotoUrl } = req.body;
+    const { status, note, proofPhotoUrl } = req.body ?? {};
     const actor = req.user;
 
     let issue = null;
@@ -318,7 +336,22 @@ export async function updateStatus(req, res) {
 
     if (!issue) return res.status(404).json({ error: 'Issue not found.' });
 
+    const officerDepartment = actor.department?._id || actor.department;
+    if (actor.role === 'officer' && (!officerDepartment || String(issue.department) !== String(officerDepartment))) {
+      return res.status(403).json({ error: 'Officers can update issues in their own department only.' });
+    }
+    if (typeof status !== 'string' || (note != null && (typeof note !== 'string' || note.length > 2000))
+      || (proofPhotoUrl != null && typeof proofPhotoUrl !== 'string')) {
+      return res.status(400).json({ error: 'Invalid status update.' });
+    }
+
     const isReporter = String(issue.reporter) === String(actor._id || actor.id);
+
+    const reporterAction = ['Reopened', 'Closed'].includes(status);
+    if ((actor.role === 'citizen' && (!reporterAction || !isReporter))
+      || (reporterAction && actor.role !== 'admin' && !isReporter)) {
+      return res.status(403).json({ error: 'Your account cannot perform this transition.' });
+    }
 
     // Validate transition using pure state machine
     const validation = validateStatusTransition({
@@ -336,19 +369,20 @@ export async function updateStatus(req, res) {
       return res.status(400).json({ error: validation.error });
     }
 
+    let proof;
+    if (status === 'Resolved') {
+      proof = await normalizeReportImage(proofPhotoUrl);
+      if (!proof) return res.status(400).json({ error: 'Proof must be a valid JPEG, PNG or WebP up to 2 MiB.' });
+    }
+
     const now = new Date();
     const fromStatus = issue.status;
     issue.status = status;
 
     if (status === 'Resolved') {
       issue.resolved_at = now;
-      if (proofPhotoUrl) {
-        issue.photos.push({
-          url: proofPhotoUrl,
-          kind: 'proof',
-          createdAt: now,
-        });
-      }
+      issue.photos = issue.photos.filter((photo) => photo.kind !== 'proof');
+      issue.photos.push({ url: proof, kind: 'proof', createdAt: now });
     } else if (status === 'Closed') {
       issue.closed_at = now;
     }
@@ -377,11 +411,12 @@ export async function updateStatus(req, res) {
     const updated = await Issue.findById(issue._id)
       .populate('category')
       .populate('department')
-      .populate('reporter', 'name email role');
+      .populate('reporter', 'name role');
 
     res.json(updated);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }
 
@@ -426,6 +461,7 @@ export async function toggleUpvote(req, res) {
       priorityScore: issue.priority_score,
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    if (error.name === 'VersionError') return res.status(409).json({ error: 'The issue changed. Refresh and retry.' });
+    res.status(500).json({ error: 'Issue request failed.' });
   }
 }

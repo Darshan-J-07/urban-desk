@@ -72,7 +72,7 @@ export async function getStats(req, res) {
       categoryStats,
     });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
@@ -81,7 +81,7 @@ export async function getDepartments(req, res) {
     const departments = await Department.find({}).populate('head', 'name email');
     res.json(departments);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
@@ -90,7 +90,7 @@ export async function getCategories(req, res) {
     const categories = await Category.find({}).populate('department');
     res.json(categories);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
@@ -99,15 +99,15 @@ export async function getSLARules(req, res) {
     const rules = await SLARule.find({}).populate('category');
     res.json(rules);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
 export async function updateSLARule(req, res) {
   try {
     const { category_id, sla_hours } = req.body;
-    const hours = parseInt(sla_hours, 10);
-    if (!category_id || isNaN(hours) || hours <= 0 || hours > 720) {
+    const hours = typeof sla_hours === 'string' && /^\d+$/.test(sla_hours) ? Number(sla_hours) : sla_hours;
+    if (typeof category_id !== 'string' || !/^[0-9a-f]{24}$/i.test(category_id) || !Number.isInteger(hours) || hours <= 0 || hours > 720) {
       return res.status(400).json({ error: 'SLA hours must be an integer between 1 and 720 hours.' });
     }
 
@@ -121,34 +121,39 @@ export async function updateSLARule(req, res) {
     const populated = await SLARule.findById(rule._id).populate('category');
     res.json(populated);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
 export async function getNotifications(req, res) {
   try {
-    const userId = req.query.userId || req.user?._id || req.user?.id;
+    const userId = req.user._id;
     if (!userId) return res.json([]);
     const notifications = await Notification.find({ user: userId }).sort({ createdAt: -1 });
     res.json(notifications);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }
 
 export async function markNotificationRead(req, res) {
   try {
-    const { id, markAll, userId } = req.body;
-    if (markAll && userId) {
+    const { id, markAll } = req.body;
+    const userId = req.user._id;
+    if (markAll === true) {
       await Notification.updateMany({ user: userId }, { read: true });
       return res.json({ success: true });
     }
     if (id) {
-      await Notification.findByIdAndUpdate(id, { read: true });
+      if (typeof id !== 'string' || !/^[0-9a-f]{24}$/i.test(id)) {
+        return res.status(400).json({ error: 'Invalid notification ID' });
+      }
+      const updated = await Notification.findOneAndUpdate({ _id: id, user: userId }, { read: true });
+      if (!updated) return res.sendStatus(404);
       return res.json({ success: true });
     }
     res.status(400).json({ error: 'Invalid payload' });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Unable to complete the request.' });
   }
 }

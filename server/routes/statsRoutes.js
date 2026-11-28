@@ -17,7 +17,7 @@ router.get('/departments', getDepartments);
 router.get('/categories', getCategories);
 router.get('/sla-rules', getSLARules);
 router.patch('/sla-rules', protect, authorize('admin'), updateSLARule);
-router.get('/notifications', getNotifications);
-router.patch('/notifications', markNotificationRead);
+router.get('/notifications', protect, getNotifications);
+router.patch('/notifications', protect, markNotificationRead);
 
 export default router;

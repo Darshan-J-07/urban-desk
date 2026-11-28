@@ -6,9 +6,15 @@ const notificationSchema = new mongoose.Schema(
     issue: { type: mongoose.Schema.Types.ObjectId, ref: 'Issue', default: null },
     issuePublicId: { type: String, default: '' },
     message: { type: String, required: true },
+    deliveryKey: { type: String, select: false },
     read: { type: Boolean, default: false },
   },
   { timestamps: true }
 );
+
+notificationSchema.index({ deliveryKey: 1 }, {
+  unique: true,
+  partialFilterExpression: { deliveryKey: { $type: 'string' } },
+});
 
 export const Notification = mongoose.models.Notification || mongoose.model('Notification', notificationSchema);

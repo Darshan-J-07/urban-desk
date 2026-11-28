@@ -24,9 +24,9 @@ Trace a report from `client/src/pages/ReportPage.jsx` through `server/routes/iss
 16. **What identifies a notification recipient?** The current account ID from authentication. Query and body parameters cannot select another account.
 17. **How do leaderboards and dashboards obtain data?** The analytics controller reads and aggregates issue records. A database aggregation can reduce data transfer as datasets grow.
 18. **How does escalation run?** The scheduler calls the escalation route. The controller checks overdue nonterminal issues and writes events and notifications.
-19. **What happens if two workers escalate together?** The current read-modify-write path can race. An atomic conditional update with an idempotent notification would address it.
+19. **What happens if two workers escalate together?** A conditional update claims one level change and queues its notification on the issue. The scheduler retries queued deliveries using a unique notification key.
 20. **How is quality checked?** Node tests cover pure rules and exercise HTTP handlers with disposable MongoDB. Vite compiles the React client.
-21. **What should scale first?** Add pagination and indexes for common filters and move images to managed storage with validation. Measure before caching.
+21. **What should scale first?** Add pagination and indexes for common filters and move normalized images to managed storage. Measure before caching.
 22. **What data and auth limits should you disclose?** The browser holds a bearer token, proof images are application evidence, and the public deployment is a prototype.
 
 ## Learning checklist

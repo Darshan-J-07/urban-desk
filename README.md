@@ -31,7 +31,7 @@ flowchart LR
 
 ## Run the isolated demo
 
-Use Node 22 or newer and npm. MongoDB Memory Server needs a supported binary, fetched on first use or supplied through `MONGOMS_SYSTEM_BINARY`.
+Use Node 22.12 or newer and npm. MongoDB Memory Server needs a supported binary, fetched on first use or supplied through `MONGOMS_SYSTEM_BINARY`.
 
 ```sh
 npm ci
@@ -60,11 +60,11 @@ Signed tokens identify an account. The API loads the current role from MongoDB f
 
 ## Testing and deployment
 
-Run `npm test` and `npm run build`. Local verification passed 25 automated tests, including API calls against disposable MongoDB, and the Vite build. A local Chromium and HTTP smoke workflow verified registration, sign-in errors, issue creation, duplicate lookup, officer and administrator pages, and mobile sign-in. The integration suite checks role assignment, password failures, session revocation by account deletion, disabled production demo routes and notification ownership.
+Run `npm test` and `npm run build`. The previous full suite passed 25 tests. The follow-up HTTP suite passed seven tests, including four new regressions for uploads, authorization, concurrent submissions, status changes and escalation recovery. The Vite production build and local browser workflow passed. A local Chromium and HTTP smoke workflow verified registration, sign-in errors, issue creation, duplicate lookup, officer and administrator pages, and mobile sign-in. The integration suite checks role assignment, password failures, session revocation by account deletion, disabled production demo routes and notification ownership.
 
 The existing [web deployment](https://civic-fix-darshan1117s-projects.vercel.app) proxies `/api` to [Render](https://civic-fix-tgva.onrender.com/api/health). Those endpoints were reachable during review. The proposed changes have their own review branch. The Vite build output is `client/dist`.
 
-Remaining limits include a single-process submission rate limit, browser-held bearer tokens, image payload validation, and escalation concurrency. Tile access depends on an external provider. Proof review is a workflow and does not establish that a physical repair occurred.
+Report and proof uploads accept decoded JPEG, PNG or WebP images up to 2 MiB each. The server rejects animated or invalid images and stores normalized WebP without source metadata. Users can attach up to three report images. Legacy image URLs are still readable. The scheduler records an escalation and its pending delivery together and retries notification delivery with a unique key. Remaining limits include a single-process submission rate limit, browser-held bearer tokens and non-transactional notifications for ordinary report submission and status changes. Tile access depends on an external provider. Proof review is a workflow and does not establish that a physical repair occurred.
 
 Read the [engineering guide](docs/ENGINEERING_GUIDE.md) for architecture, interview questions and operational trade-offs.
 
